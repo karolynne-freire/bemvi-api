@@ -1,60 +1,81 @@
 package br.edu.ifpe.bemvi_api.api.profissional;
 
 import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import br.edu.ifpe.bemvi_api.api.condicao.Condicao;
+import br.edu.ifpe.bemvi_api.api.condicao.CondicaoRepository;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 
 @Service
 public class ProfissionalService {
 
-    private final ProfissionalRepository repository;
+    @Autowired
+    private ProfissionalRepository profissionalRepository;
 
-    public ProfissionalService(ProfissionalRepository repository) {
-        this.repository = repository;
+    @Autowired
+    private CondicaoRepository condicaoRepository;
+
+    @Transactional
+    public ProfissionalDTO cadastrar(ProfissionalDTO dto) {
+        List<Condicao> condicoes = condicaoRepository.findAllById(dto.getCondicoesIds());
+
+        Profissional profissional = new Profissional();
+        profissional.setNome(dto.getNome());
+        profissional.setRegistroProfissional(dto.getRegistroProfissional());
+        profissional.setCondicoes(condicoes);
+
+        profissional = profissionalRepository.save(profissional);
+        return new ProfissionalDTO(profissional);
     }
 
-    public Profissional build(ProfissionalDTO dto) {
-        Profissional profissional = null;
+    public List<ProfissionalDTO> listar() {
+        return profissionalRepository.findAll().stream()
+                .map(ProfissionalDTO::new)
+                .collect(Collectors.toList());
+    }
 
-        if (dto.getId() == null) {
-            profissional = new Profissional();
-        } else {
-            profissional = repository.findById(dto.getId()).orElseThrow();
-        }
+    public ProfissionalDTO buscarPorId(Long id) {
+        Profissional profissional = profissionalRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Profissional não encontrado com id: " + id));
+        return new ProfissionalDTO(profissional);
+    }
+
+    public List<ProfissionalDTO> buscarPorCondicao(Long condicaoId) {
+        return profissionalRepository.findByCondicoesId(condicaoId).stream()
+                .map(ProfissionalDTO::new)
+                .collect(Collectors.toList());
+    }
+
+    public List<ProfissionalDTO> buscarCompativeisComFilho(Long filhoId) {
+        return profissionalRepository.findProfissionaisCompativeisComFilho(filhoId).stream()
+                .map(ProfissionalDTO::new)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public ProfissionalDTO atualizar(Long id, ProfissionalDTO dto) {
+        Profissional profissional = profissionalRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Profissional não encontrado com id: " + id));
+
+        List<Condicao> condicoes = condicaoRepository.findAllById(dto.getCondicoesIds());
 
         profissional.setNome(dto.getNome());
-        profissional.setEspecialidade(dto.getEspecialidade());
-        profissional.setCidade(dto.getCidade());
-        profissional.setContato(dto.getContato());
+        profissional.setRegistroProfissional(dto.getRegistroProfissional());
+        profissional.setCondicoes(condicoes);
 
-        return profissional;
-    }
-
-    @Transactional
-    public Profissional cadastrar(ProfissionalDTO dto) {
-        Profissional profissional = build(dto);
-        profissional.setHabilitado(true);
-        return repository.save(profissional);
-    }
-
-    @Transactional
-    public Profissional atualizar(ProfissionalDTO dto) {
-        Profissional profissional = build(dto);
-        return repository.save(profissional);
-    }
-
-    public List<Profissional> listar() {
-        return repository.findAll();
-    }
-
-    public Profissional buscarPorId(Long id) {
-        return repository.findById(id).orElseThrow();
+        profissional = profissionalRepository.save(profissional);
+        return new ProfissionalDTO(profissional);
     }
 
     @Transactional
     public void remover(Long id) {
-        Profissional profissional = repository.findById(id).orElseThrow();
-        profissional.setHabilitado(false);
-        repository.save(profissional);
+        Profissional profissional = profissionalRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Profissional não encontrado com id: " + id));
+        profissionalRepository.delete(profissional);
     }
 }

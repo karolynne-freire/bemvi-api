@@ -1,63 +1,80 @@
 package br.edu.ifpe.bemvi_api.api.filho;
 
 import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import br.edu.ifpe.bemvi_api.api.maeCuidadora.MaeCuidadoraService;
+
+import br.edu.ifpe.bemvi_api.api.condicao.Condicao;
+import br.edu.ifpe.bemvi_api.api.condicao.CondicaoRepository;
+import br.edu.ifpe.bemvi_api.api.maeCuidadora.MaeCuidadora;
+import br.edu.ifpe.bemvi_api.api.maeCuidadora.MaeCuidadoraRepository;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 
 @Service
 public class FilhoService {
 
-    private final FilhoRepository repository;
-    private final MaeCuidadoraService maeCuidadoraService;
+    @Autowired
+    private FilhoRepository filhoRepository;
 
-    public FilhoService(FilhoRepository repository, MaeCuidadoraService maeCuidadoraService) {
-        this.repository = repository;
-        this.maeCuidadoraService = maeCuidadoraService;
-    }
+    @Autowired
+    private MaeCuidadoraRepository maeRepository;
 
-    public Filho build(FilhoDTO dto) {
-        Filho filho = (dto.getId() == null) 
-                ? new Filho() 
-                : repository.findById(dto.getId()).orElseThrow();
+    @Autowired
+    private CondicaoRepository condicaoRepository;
 
-        filho.setNome(dto.getNome());
-        filho.setIdade(dto.getIdade());
-        filho.setDiagnostico(dto.getDiagnostico());
-        filho.setMae(maeCuidadoraService.buscarPorId(dto.getIdMae()));
-
-        return filho;
-    }
-
-    @Transactional
-    public Filho cadastrar(FilhoDTO dto) {
-        Filho filho = build(dto);
-        filho.setHabilitado(true);
-        return repository.save(filho);
-    }
-
-    @Transactional
-    public Filho atualizar(FilhoDTO dto) {
-        Filho filho = build(dto);
-        return repository.save(filho);
-    }
-
-    public List<Filho> listar() {
-        return repository.findAll();
-    }
-
-    public List<Filho> listarPorMae(Long idMae) {
-        return repository.findByMaeId(idMae);
+    public List<Filho> listarTodos() {
+        return filhoRepository.findAll();
     }
 
     public Filho buscarPorId(Long id) {
-        return repository.findById(id).orElseThrow();
+        return filhoRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Filho não encontrado com id: " + id));
+    }
+
+    public List<Filho> buscarPorMae(Long maeId) {
+        return filhoRepository.findByMaeId(maeId);
+    }
+
+    public List<Filho> buscarPorCondicao(Long condicaoId) {
+        return filhoRepository.findByCondicoesId(condicaoId);
     }
 
     @Transactional
-    public void remover(Long id) {
-        Filho filho = repository.findById(id).orElseThrow();
-        filho.setHabilitado(false);
-        repository.save(filho);
+    public Filho salvar(FilhoDTO dto) {
+        MaeCuidadora mae = maeRepository.findById(dto.getMaeId())
+                .orElseThrow(() -> new EntityNotFoundException("Mãe cuidadora não encontrada"));
+
+        List<Condicao> condicoes = condicaoRepository.findAllById(dto.getCondicoesIds());
+
+        Filho filho = new Filho();
+        filho.setIdade(dto.getIdade());
+        filho.setMae(mae);
+        filho.setCondicoes(condicoes);
+
+        return filhoRepository.save(filho);
+    }
+
+    @Transactional
+    public Filho atualizar(Long id, FilhoDTO dto) {
+        Filho filho = buscarPorId(id);
+
+        MaeCuidadora mae = maeRepository.findById(dto.getMaeId())
+                .orElseThrow(() -> new EntityNotFoundException("Mãe cuidadora não encontrada"));
+
+        List<Condicao> condicoes = condicaoRepository.findAllById(dto.getCondicoesIds());
+
+        filho.setIdade(dto.getIdade());
+        filho.setMae(mae);
+        filho.setCondicoes(condicoes);
+
+        return filhoRepository.save(filho);
+    }
+
+    @Transactional
+    public void deletar(Long id) {
+        Filho filho = buscarPorId(id);
+        filhoRepository.delete(filho);
     }
 }

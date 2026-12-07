@@ -1,26 +1,26 @@
 package br.edu.ifpe.bemvi_api.api.filho;
 
-import jakarta.validation.constraints.NotBlank;
+import java.util.List;
+
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class FilhoDTO {
 
-    private Long id;
-
-    @NotBlank(message = "O Nome do filho é de preenchimento obrigatório")
-    private String nome;
-
-    @NotNull(message = "A Idade do filho é de preenchimento obrigatório")
+    @NotNull(message = "A idade é obrigatória")
     private Integer idade;
 
-    private String diagnostico;
+    @NotNull(message = "O ID da mãe é obrigatório")
+    private Long maeId;
 
-    @NotNull(message = "O ID da Mãe é de preenchimento obrigatório")
-    private Long idMae;
+    @NotEmpty(message = "Informe ao menos uma condição")
+    private List<Long> condicoesIds;
 }
